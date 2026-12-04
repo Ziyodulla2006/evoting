@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  password     String
+  passportHash String   @unique
+  pinflHash    String   @unique
+  passportMask String
+  pinflMask    String
+  birthDate    DateTime
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  votes        Vote[]
+}
+
+model Election {
+  id          Int         @id @default(autoincrement())
+  title       String
+  description String      @db.Text
+  startsAt    DateTime
+  endsAt      DateTime
+  createdAt   DateTime    @default(now())
+  candidates  Candidate[]
+  votes       Vote[]
+}
+
+model Candidate {
+  id         Int      @id @default(autoincrement())
+  name       String
+  party      String   @default("")
+  bio        String   @db.Text
+  photo      String?
+  electionId Int
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  votes      Vote[]
+}
+
+// Ovoz: bitta foydalanuvchi VA bitta pasport bitta saylovda faqat 1 marta ovoz beradi.
+// hash/prevHash — saylov ichidagi o'zgartirib bo'lmaydigan zanjir (shaffoflik daftari).
+model Vote {
+  id           Int         @id @default(autoincrement())
+  userId       Int
+  electionId   Int
+  candidateId  Int
+  passportHash String
+  receipt      String      @unique
+  hash         String
+  prevHash     String
+  createdAt    DateTime    @default(now())
+  user         User        @relation(fields: [userId], references: [id])
+  election     Election    @relation(fields: [electionId], references: [id])
+  candidate    Candidate   @relation(fields: [candidateId], references: [id])
+  events       VoteEvent[]
+
+  @@unique([userId, electionId])
+  @@unique([passportHash, electionId])
+}
+
+// Ovoz o'tgan har bir bosqich (jarayonni kuzatish uchun)
+model VoteEvent {
+  id        Int      @id @default(autoincrement())
+  voteId    Int
+  stage     Int
+  label     String
+  createdAt DateTime @default(now())
+  vote      Vote     @relation(fields: [voteId], references: [id], onDelete: Cascade)
+}
